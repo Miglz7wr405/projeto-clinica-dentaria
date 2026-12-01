@@ -1,15 +1,13 @@
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { createPortal } from 'react-dom';
 import {
   IconMaximize,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   IconVolume,
   IconVolumeOff,
-  IconX,
 } from '@tabler/icons-react';
-import { ease } from './ui';
+import { scrollToId } from './booking-store';
 
 const fmt = (s: number) => {
   if (!isFinite(s)) return '0:00';
@@ -19,10 +17,62 @@ const fmt = (s: number) => {
 
 export type VideoSource = { src: string; poster: string; title: string; subtitle?: string; duration?: string };
 
-/* ---------------- Modo cinema ---------------- */
-function Lightbox({ video, onClose }: { video: VideoSource; onClose: () => void }) {
+// eventos para garantir que só toca um vídeo com som de cada vez
+const PLAYING = 'dh-video-playing';
+const REQUEST = 'dh-video-request';
+
+function PlayBadge({ compact }: { compact?: boolean }) {
+  return (
+    <span
+      className={`absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-ink shadow-float transition-transform duration-500 ease-premium group-hover:scale-110 ${
+        compact ? 'h-12 w-12' : 'h-[72px] w-[72px]'
+      }`}
+    >
+      <span className="absolute inset-[-8px] rounded-full border border-white/40 transition-all duration-700 group-hover:inset-[-14px] group-hover:opacity-0" />
+      <IconPlayerPlayFilled size={compact ? 16 : 22} className="translate-x-[2px]" />
+    </span>
+  );
+}
+
+/* ---------- Mini-cartão (capa): leva ao vídeo principal e começa a tocá-lo lá ---------- */
+function CompactCard({ video, className }: { video: VideoSource; className: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <button
+      onClick={() => {
+        scrollToId('destaque');
+        window.setTimeout(() => window.dispatchEvent(new CustomEvent(REQUEST, { detail: video.src })), 1300);
+      }}
+      className={`group relative block overflow-hidden bg-ink text-left ${className}`}
+      aria-label={`${video.title} — ver vídeo`}
+    >
+      <video
+        src="/media/videos/hero-loop.mp4"
+        poster={video.poster}
+        muted
+        loop
+        playsInline
+        autoPlay={!reduce}
+        className="h-full w-full object-cover transition-transform duration-[1.6s] ease-premium group-hover:scale-[1.04]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/10" />
+      <PlayBadge compact />
+      <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 text-white">
+        <span className="text-[12.5px] font-medium leading-tight">{video.title}</span>
+        {video.duration && <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[11px] tabular-nums backdrop-blur-md">{video.duration}</span>}
+      </span>
+    </button>
+  );
+}
+
+/* ---------- Leitor inline ---------- */
+function InlinePlayer({ video, className }: { video: VideoSource; className: string }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(wrapRef, { margin: '-15% 0px -15% 0px' });
+  const reduce = useReducedMotion();
+  const [active, setActive] = useState(false); // false = pré-visualização sem som
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [t, setT] = useState(0);
@@ -33,237 +83,239 @@ function Lightbox({ video, onClose }: { video: VideoSource; onClose: () => void 
   const poke = useCallback(() => {
     setIdle(false);
     window.clearTimeout(idleTimer.current);
-    idleTimer.current = window.setTimeout(() => setIdle(true), 2600);
+    idleTimer.current = window.setTimeout(() => setIdle(true), 2500);
   }, []);
+
+  const start = useCallback(() => {
+    const v = ref.current;
+    if (!v) return;
+    setActive(true);
+    setMuted(false);
+    v.loop = false;
+    v.muted = false;
+    v.currentTime = 0;
+    v.play().catch(() => {
+      v.muted = true;
+      setMuted(true);
+      v.play().catch(() => {});
+    });
+    window.dispatchEvent(new CustomEvent(PLAYING, { detail: video.src }));
+    poke();
+  }, [poke, video.src]);
 
   const toggle = useCallback(() => {
     const v = ref.current;
     if (!v) return;
-    if (v.paused) v.play().catch(() => {});
-    else v.pause();
-  }, []);
+    if (v.paused) {
+      v.play().catch(() => {});
+      window.dispatchEvent(new CustomEvent(PLAYING, { detail: video.src }));
+    } else v.pause();
+    poke();
+  }, [poke, video.src]);
 
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
+  // pré-visualização: toca sem som quando aparece; o leitor ativo pausa ao sair do ecrã
   useEffect(() => {
     const v = ref.current;
-    v?.play().catch(() => {
-      // se o browser bloquear o som, começa sem som
-      if (v) {
-        v.muted = true;
-        setMuted(true);
-        v.play().catch(() => {});
-      }
-    });
-    poke();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeRef.current();
-      if (e.key === ' ') {
-        e.preventDefault();
-        toggle();
-      }
-      if (e.key === 'm') setMuted((m) => !m);
+    if (!v) return;
+    if (!active) {
+      if (inView && !reduce) v.play().catch(() => {});
+      else v.pause();
+    } else if (!inView && !v.paused) v.pause();
+  }, [inView, reduce, active]);
+
+  // outro vídeo começou → este pausa; pedido vindo do mini-cartão da capa → começa
+  useEffect(() => {
+    const onPlaying = (e: Event) => {
+      if ((e as CustomEvent).detail !== video.src && active) ref.current?.pause();
     };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
+    const onRequest = (e: Event) => {
+      if ((e as CustomEvent).detail === video.src) start();
+    };
+    window.addEventListener(PLAYING, onPlaying);
+    window.addEventListener(REQUEST, onRequest);
     return () => {
-      document.body.style.overflow = '';
-      window.removeEventListener('keydown', onKey);
-      window.clearTimeout(idleTimer.current);
+      window.removeEventListener(PLAYING, onPlaying);
+      window.removeEventListener(REQUEST, onRequest);
     };
-  }, [poke, toggle]);
+  }, [active, start, video.src]);
+
+  useEffect(() => () => window.clearTimeout(idleTimer.current), []);
+
+  // o React não atualiza `muted` de forma fiável depois de montar: aplicar diretamente
+  useEffect(() => {
+    if (ref.current) ref.current.muted = !active || muted;
+  }, [active, muted]);
+
+  const backToPreview = () => {
+    const v = ref.current;
+    setActive(false);
+    setPlaying(false);
+    if (v) {
+      v.muted = true;
+      v.loop = true;
+      v.currentTime = 0;
+      if (inView && !reduce) v.play().catch(() => {});
+    }
+  };
 
   const seek = (e: RPointerEvent) => {
     const r = barRef.current!.getBoundingClientRect();
     const p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     if (ref.current && d) ref.current.currentTime = p * d;
+    poke();
   };
 
+  const hideUi = active && playing && idle;
+
   return (
-    <motion.div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#070a09]/95 backdrop-blur-xl"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.4 }}
-      onClick={onClose}
-      onMouseMove={poke}
-      data-lenis-prevent
-      role="dialog"
-      aria-modal="true"
-      aria-label={video.title}
+    <div
+      ref={wrapRef}
+      className={`group relative overflow-hidden bg-ink ${active ? '' : 'cursor-pointer'} ${className}`}
+      onMouseMove={active ? poke : undefined}
+      onClick={active ? undefined : start}
+      role={active ? undefined : 'button'}
+      tabIndex={active ? undefined : 0}
+      onKeyDown={(e) => {
+        if (!active && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          start();
+        }
+      }}
+      aria-label={active ? undefined : `${video.title} — reproduzir vídeo`}
     >
-      <div className={`absolute inset-x-0 top-0 flex items-start justify-between p-5 transition-opacity duration-500 sm:p-8 ${idle && playing ? 'opacity-0' : 'opacity-100'}`}>
-        <div className="text-white">
-          <p className="text-[15px] font-medium">{video.title}</p>
-          {video.subtitle && <p className="mt-0.5 text-[13px] text-white/55">{video.subtitle}</p>}
-        </div>
-        <button
-          onClick={onClose}
-          className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white transition-colors hover:bg-white hover:text-ink"
-          aria-label="Fechar"
-        >
-          <IconX size={20} stroke={1.5} />
-        </button>
-      </div>
+      <video
+        ref={ref}
+        src={video.src}
+        poster={video.poster}
+        muted={!active || muted}
+        loop={!active}
+        playsInline
+        preload="none"
+        className={`h-full w-full object-cover transition-transform duration-[1.6s] ease-premium ${active ? '' : 'group-hover:scale-[1.04]'}`}
+        onClick={active ? toggle : undefined}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setD(e.currentTarget.duration)}
+        onEnded={() => active && backToPreview()}
+      />
 
-      <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96 }}
-        transition={{ duration: 0.6, ease }}
-        onClick={(e) => e.stopPropagation()}
-        className="relative h-[min(82svh,860px)] aspect-[9/16] max-w-[92vw] overflow-hidden rounded-2xl bg-black shadow-[0_40px_120px_-20px_rgba(0,0,0,.8)]"
-      >
-        <video
-          ref={ref}
-          src={video.src}
-          poster={video.poster}
-          playsInline
-          muted={muted}
-          className="h-full w-full object-cover"
-          onClick={toggle}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setD(e.currentTarget.duration)}
-          onEnded={() => setPlaying(false)}
-        />
-
-        <AnimatePresence>
-          {!playing && (
-            <motion.button
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 1.1 }}
-              onClick={toggle}
-              className="absolute left-1/2 top-1/2 grid h-20 w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-ink"
-              aria-label="Reproduzir"
-            >
-              <IconPlayerPlayFilled size={26} className="translate-x-[2px]" />
-            </motion.button>
-          )}
-        </AnimatePresence>
-
-        {/* barra de controlos */}
-        <div
-          className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 pb-4 pt-16 transition-opacity duration-500 ${
-            idle && playing ? 'opacity-0' : 'opacity-100'
-          }`}
-        >
-          <div
-            ref={barRef}
-            className="group/bar relative flex h-5 cursor-pointer items-center"
-            onPointerDown={(e) => {
-              (e.target as Element).setPointerCapture?.(e.pointerId);
-              seek(e);
-            }}
-            onPointerMove={(e) => e.buttons === 1 && seek(e)}
-            role="slider"
-            aria-label="Progresso"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(d)}
-            aria-valuenow={Math.round(t)}
+      {/* estado de pré-visualização */}
+      <AnimatePresence>
+        {!active && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="pointer-events-none absolute inset-0"
           >
-            <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/25 transition-[height] duration-300 group-hover/bar:h-[5px]">
-              <div className="h-full bg-white" style={{ width: `${d ? (t / d) * 100 : 0}%` }} />
-            </div>
-            <div
-              className="absolute h-3.5 w-3.5 -translate-x-1/2 scale-0 rounded-full bg-white shadow transition-transform duration-300 group-hover/bar:scale-100"
-              style={{ left: `${d ? (t / d) * 100 : 0}%` }}
-            />
-          </div>
-          <div className="mt-2 flex items-center justify-between text-white">
-            <div className="flex items-center gap-1">
-              <button onClick={toggle} className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-white/15" aria-label={playing ? 'Pausa' : 'Reproduzir'}>
-                {playing ? <IconPlayerPauseFilled size={18} /> : <IconPlayerPlayFilled size={18} />}
-              </button>
-              <button onClick={() => setMuted((m) => !m)} className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-white/15" aria-label={muted ? 'Ativar som' : 'Sem som'}>
-                {muted ? <IconVolumeOff size={19} stroke={1.6} /> : <IconVolume size={19} stroke={1.6} />}
-              </button>
-              <span className="ml-1 text-[12.5px] tabular-nums text-white/80">
-                {fmt(t)} <span className="text-white/40">/ {fmt(d)}</span>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/10" />
+            <PlayBadge />
+            <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-white">
+              <span>
+                <span className="block text-[15px] font-medium leading-tight">{video.title}</span>
+                {video.subtitle && <span className="mt-1 block text-[12.5px] text-white/65">{video.subtitle}</span>}
               </span>
-            </div>
-            <button
-              onClick={() => ref.current?.requestFullscreen?.().catch(() => {})}
-              className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-white/15"
-              aria-label="Ecrã inteiro"
+              {video.duration && (
+                <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11.5px] font-medium tabular-nums backdrop-blur-md">{video.duration}</span>
+              )}
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* em pausa: botão grande de retomar */}
+      <AnimatePresence>
+        {active && !playing && (
+          <motion.button
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.1 }}
+            transition={{ duration: 0.3 }}
+            onClick={toggle}
+            className="absolute left-1/2 top-1/2 grid h-[72px] w-[72px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-ink shadow-float"
+            aria-label="Reproduzir"
+          >
+            <IconPlayerPlayFilled size={22} className="translate-x-[2px]" />
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      {/* controlos */}
+      <AnimatePresence>
+        {active && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: hideUi ? 0 : 1, y: hideUi ? 6 : 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 pb-3 pt-14"
+            onPointerDown={poke}
+          >
+            <div
+              ref={barRef}
+              className="group/bar relative flex h-5 cursor-pointer items-center"
+              onPointerDown={(e) => {
+                (e.target as Element).setPointerCapture?.(e.pointerId);
+                seek(e);
+              }}
+              onPointerMove={(e) => e.buttons === 1 && seek(e)}
+              role="slider"
+              aria-label="Progresso"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(d)}
+              aria-valuenow={Math.round(t)}
             >
-              <IconMaximize size={18} stroke={1.6} />
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
+              <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/25 transition-[height] duration-300 group-hover/bar:h-[5px]">
+                <div className="h-full bg-white" style={{ width: `${d ? (t / d) * 100 : 0}%` }} />
+              </div>
+              <div
+                className="absolute h-3.5 w-3.5 -translate-x-1/2 scale-0 rounded-full bg-white shadow transition-transform duration-300 group-hover/bar:scale-100"
+                style={{ left: `${d ? (t / d) * 100 : 0}%` }}
+              />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-white">
+              <div className="flex items-center gap-0.5">
+                <button onClick={toggle} className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-white/15" aria-label={playing ? 'Pausa' : 'Reproduzir'}>
+                  {playing ? <IconPlayerPauseFilled size={18} /> : <IconPlayerPlayFilled size={18} />}
+                </button>
+                <button
+                  onClick={() => {
+                    setMuted((m) => !m);
+                    poke();
+                  }}
+                  className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-white/15"
+                  aria-label={muted ? 'Ativar som' : 'Sem som'}
+                >
+                  {muted ? <IconVolumeOff size={19} stroke={1.6} /> : <IconVolume size={19} stroke={1.6} />}
+                </button>
+                <span className="ml-1 text-[12.5px] tabular-nums text-white/85">
+                  {fmt(t)} <span className="text-white/45">/ {fmt(d)}</span>
+                </span>
+              </div>
+              <button
+                onClick={() => {
+                  const el = ref.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+                  if (!el) return;
+                  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+                  else el.webkitEnterFullscreen?.();
+                }}
+                className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-white/15"
+                aria-label="Ecrã inteiro"
+              >
+                <IconMaximize size={18} stroke={1.6} />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
-/* ---------------- Cartão de vídeo (pré-visualização) ---------------- */
-export function VideoCard({
-  video,
-  className = '',
-  compact = false,
-}: {
-  video: VideoSource;
-  className?: string;
-  compact?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLVideoElement>(null);
-  const inView = useInView(ref, { margin: '-15% 0px -15% 0px' });
-  const reduce = useReducedMotion();
-
-  useEffect(() => {
-    const v = ref.current;
-    if (!v) return;
-    if (inView && !reduce && !open) v.play().catch(() => {});
-    else v.pause();
-  }, [inView, reduce, open]);
-
-  return (
-    <>
-      <button
-        onClick={() => setOpen(true)}
-        className={`group relative block overflow-hidden bg-ink text-left ${className}`}
-        aria-label={`${video.title} — ver vídeo`}
-      >
-        <video
-          ref={ref}
-          src={video.src}
-          poster={video.poster}
-          muted
-          loop
-          playsInline
-          preload="none"
-          className="h-full w-full object-cover transition-transform duration-[1.6s] ease-premium group-hover:scale-[1.04]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/10 transition-opacity duration-500 group-hover:opacity-90" />
-
-        <span
-          className={`absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-ink shadow-float transition-transform duration-500 ease-premium group-hover:scale-110 ${
-            compact ? 'h-12 w-12' : 'h-[72px] w-[72px]'
-          }`}
-        >
-          <span className="absolute inset-[-8px] rounded-full border border-white/40 transition-all duration-700 group-hover:inset-[-14px] group-hover:opacity-0" />
-          <IconPlayerPlayFilled size={compact ? 16 : 22} className="translate-x-[2px]" />
-        </span>
-
-        <span className={`absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 text-white ${compact ? 'p-3' : 'p-5'}`}>
-          <span>
-            <span className={`block font-medium leading-tight ${compact ? 'text-[13px]' : 'text-[15px]'}`}>{video.title}</span>
-            {video.subtitle && !compact && <span className="mt-1 block text-[12.5px] text-white/65">{video.subtitle}</span>}
-          </span>
-          {video.duration && (
-            <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11.5px] font-medium tabular-nums backdrop-blur-md">{video.duration}</span>
-          )}
-        </span>
-      </button>
-      {typeof document !== 'undefined' &&
-        createPortal(<AnimatePresence>{open && <Lightbox video={video} onClose={() => setOpen(false)} />}</AnimatePresence>, document.body)}
-    </>
-  );
+export function VideoCard({ video, className = '', compact = false }: { video: VideoSource; className?: string; compact?: boolean }) {
+  return compact ? <CompactCard video={video} className={className} /> : <InlinePlayer video={video} className={className} />;
 }
 
 export const videos = {
