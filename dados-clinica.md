@@ -21,7 +21,7 @@ e da página `mydentalhouse.com/a-nossa-equipa`.
 - **Telefone fixo:** +351 239 832 495
 - **Telemóveis:** +351 936 306 025 · +351 929 014 030
 - **Email atual:** mydentalhouse@hotmail.com (no protótipo sugerir geral@mydentalhouse.com)
-- **Horário:** segunda a sexta, 9:00–19:00 (quinta até às 18:00); fim de semana fechado
+- **Horário:** segunda a sexta, 9h–13h e 14h–19h (site da clínica); quinta até às 18h (Google); fim de semana fechado
 - **Instagram:** instagram.com/mydentalhousecoimbra · **Facebook:** facebook.com/mydentalhouse.pt
 - **Legal:** NIPC 504791656 · ERS E110252 · Licença de funcionamento 766/2011
 
