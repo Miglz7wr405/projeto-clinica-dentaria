@@ -1,21 +1,23 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { IconAlertCircle, IconArrowLeft, IconBrandWhatsapp, IconCheck, IconPhone, IconStethoscope } from '@tabler/icons-react';
 import { clinic, schedule, treatments } from '../data/clinic';
 import { tx, useLang, type Lang } from '../i18n';
-import { Button, CheckIcon, ChevronLeft, PhoneIcon, Reveal, SplitWords, WhatsappIcon, ease } from '../components/ui';
+import { Button, Reveal, ease } from '../components/ui';
 import { useBooking } from '../components/booking-store';
 
 type Opt = { id: string; title: { pt: string; en: string }; sub: { pt: string; en: string }; image?: string };
 
-const extra: Opt[] = [
+const options: Opt[] = [
   { id: 'avaliacao', title: tx.booking.evaluation, sub: tx.booking.evaluationSub },
   { id: 'urgencia', title: tx.booking.urgent, sub: tx.booking.urgentSub },
+  ...treatments.map((t) => ({ id: t.id, title: t.title, sub: t.short, image: t.image })),
 ];
-const options: Opt[] = [...extra, ...treatments.map((t) => ({ id: t.id, title: t.title, sub: t.short, image: t.image }))];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const fmtTime = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const locale = (l: Lang) => (l === 'pt' ? 'pt-PT' : 'en-GB');
 
 function nextDays(count: number) {
   const out: Date[] = [];
@@ -30,7 +32,7 @@ function nextDays(count: number) {
 
 function slotsFor(day: Date) {
   const now = new Date();
-  const minNow = sameDay(day, now) ? now.getHours() * 60 + now.getMinutes() + 60 : -1; // pelo menos 1h de antecedência
+  const minNow = sameDay(day, now) ? now.getHours() * 60 + now.getMinutes() + 60 : -1;
   const out: number[] = [];
   for (const [a, b] of schedule.blocks(day.getDay())) {
     for (let m = a; m + schedule.slotMinutes <= b; m += schedule.slotMinutes) if (m >= minNow) out.push(m);
@@ -38,7 +40,8 @@ function slotsFor(day: Date) {
   return out;
 }
 
-const locale = (l: Lang) => (l === 'pt' ? 'pt-PT' : 'en-GB');
+const choice = (sel: boolean) =>
+  `transition-all duration-300 ${sel ? 'border-petrol bg-petrol text-white' : 'border-line bg-white hover:border-ink/30'}`;
 
 export function Booking() {
   const { t, lang } = useLang();
@@ -58,7 +61,6 @@ export function Booking() {
   const slots = useMemo(() => (day ? slotsFor(day) : []), [day]);
   const opt = options.find((o) => o.id === treatment) ?? null;
 
-  // quando alguém clica "Marcar este tratamento" noutra secção, salta para o passo do dia
   useEffect(() => {
     if (treatment && step === 0 && !sent) {
       setDir(1);
@@ -75,47 +77,29 @@ export function Booking() {
   const validate = () => {
     const e: typeof errors = {};
     if (name.trim().length < 3) e.name = t(tx.booking.errName);
-    const digits = phone.replace(/[^\d+]/g, '');
-    if (!/^(\+?\d{9,15})$/.test(digits)) e.phone = t(tx.booking.errPhone);
+    if (!/^\+?\d{9,15}$/.test(phone.replace(/[\s()-]/g, ''))) e.phone = t(tx.booking.errPhone);
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  const dateLabel = day
-    ? day.toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' })
-    : '';
+  const dateLabel = day ? day.toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
 
   const message = useMemo(() => {
     if (!opt || !day || time === null) return '';
-    const lines =
-      lang === 'pt'
-        ? [
-            'Olá Dental House! Gostaria de marcar uma consulta.',
-            '',
-            `• Tratamento: ${opt.title.pt}`,
-            `• Data: ${dateLabel}`,
-            `• Hora: ${fmtTime(time)}`,
-            `• Nome: ${name.trim()}`,
-            `• Telemóvel: ${phone.trim()}`,
-            `• Primeira consulta: ${first ? 'Sim' : 'Não'}`,
-            ...(notes.trim() ? [`• Observações: ${notes.trim()}`] : []),
-            '',
-            'Aguardo a vossa confirmação. Obrigado!',
-          ]
-        : [
-            'Hello Dental House! I would like to book an appointment.',
-            '',
-            `• Treatment: ${opt.title.en}`,
-            `• Date: ${dateLabel}`,
-            `• Time: ${fmtTime(time)}`,
-            `• Name: ${name.trim()}`,
-            `• Phone: ${phone.trim()}`,
-            `• First visit: ${first ? 'Yes' : 'No'}`,
-            ...(notes.trim() ? [`• Notes: ${notes.trim()}`] : []),
-            '',
-            'Looking forward to your confirmation. Thank you!',
-          ];
-    return lines.join('\n');
+    const pt = lang === 'pt';
+    return [
+      pt ? 'Olá Dental House! Gostaria de marcar uma consulta.' : 'Hello Dental House! I would like to book an appointment.',
+      '',
+      `• ${pt ? 'Tratamento' : 'Treatment'}: ${opt.title[lang]}`,
+      `• ${pt ? 'Data' : 'Date'}: ${dateLabel}`,
+      `• ${pt ? 'Hora' : 'Time'}: ${fmtTime(time)}`,
+      `• ${pt ? 'Nome' : 'Name'}: ${name.trim()}`,
+      `• ${pt ? 'Telemóvel' : 'Phone'}: ${phone.trim()}`,
+      `• ${pt ? 'Primeira consulta' : 'First visit'}: ${first ? (pt ? 'Sim' : 'Yes') : pt ? 'Não' : 'No'}`,
+      ...(notes.trim() ? [`• ${pt ? 'Observações' : 'Notes'}: ${notes.trim()}`] : []),
+      '',
+      pt ? 'Aguardo a vossa confirmação. Obrigado!' : 'Looking forward to your confirmation. Thank you!',
+    ].join('\n');
   }, [opt, day, time, name, phone, first, notes, lang, dateLabel]);
 
   const waUrl = `https://wa.me/${clinic.whatsapp}?text=${encodeURIComponent(message)}`;
@@ -129,266 +113,216 @@ export function Booking() {
     goto(0);
   };
 
-  const variants = {
-    enter: (d: number) => ({ x: d * 40, opacity: 0 }),
-    center: { x: 0, opacity: 1 },
-    exit: (d: number) => ({ x: d * -40, opacity: 0 }),
-  };
-
   return (
-    <section id="marcacao" className="relative px-3 py-6 sm:px-5">
-      <div className="noise relative mx-auto max-w-[1400px] overflow-hidden rounded-[2rem] bg-ink text-sand-50 sm:rounded-5xl">
-        <div className="pointer-events-none absolute -left-40 -top-40 h-[560px] w-[560px] rounded-full bg-petrol-500/40 blur-[140px]" />
-        <div className="pointer-events-none absolute -bottom-40 right-0 h-[480px] w-[480px] rounded-full bg-mint/15 blur-[140px]" />
+    <section id="marcacao" className="relative bg-ink py-24 text-white sm:py-32">
+      <div className="wrap grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-10">
+        {/* esquerda */}
+        <div className="flex flex-col lg:col-span-4">
+          <Reveal>
+            <p className="eyebrow !text-white/55">{t(tx.booking.label)}</p>
+          </Reveal>
+          <Reveal delay={0.06}>
+            <h2 className="h2 mt-5">{t(tx.booking.title)}</h2>
+          </Reveal>
+          <Reveal delay={0.12}>
+            <p className="mt-6 max-w-sm text-[16px] leading-[1.7] text-white/60">{t(tx.booking.text)}</p>
+          </Reveal>
 
-        <div className="container-x relative grid gap-10 py-16 sm:py-20 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16 lg:py-24">
-          {/* lado esquerdo */}
-          <div className="flex flex-col">
-            <Reveal>
-              <span className="tag tag-light">{t(tx.booking.tag)}</span>
-            </Reveal>
-            <SplitWords as="h2" text={t(tx.booking.title)} className="h2 mt-6" />
-            <Reveal delay={0.1}>
-              <p className="mt-6 max-w-md text-[16px] leading-relaxed text-sand-100/70">{t(tx.booking.text)}</p>
-            </Reveal>
-
-            <ol className="mt-10 hidden space-y-1 lg:block">
-              {tx.booking.steps.map((s, i) => {
-                const done = i < step || sent;
-                const current = i === step && !sent;
-                return (
-                  <li key={i}>
-                    <button
-                      disabled={i > step || sent}
-                      onClick={() => goto(i)}
-                      className="flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors enabled:hover:bg-white/5"
-                    >
-                      <span
-                        className={`grid h-8 w-8 place-items-center rounded-full text-[13px] font-bold transition-all duration-500 ${
-                          done ? 'bg-mint text-ink' : current ? 'bg-white text-ink' : 'bg-white/10 text-sand-100/50'
-                        }`}
-                      >
-                        {done ? <CheckIcon className="h-4 w-4" /> : i + 1}
-                      </span>
-                      <span className={`text-[15px] font-semibold ${current ? 'text-white' : done ? 'text-sand-100/80' : 'text-sand-100/40'}`}>
-                        {t(s)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-
-            <div className="mt-auto hidden pt-10 lg:block">
-              <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-sand-100/50">{t(tx.booking.or)}</p>
-              <a href={clinic.phoneHref} className="mt-2 inline-flex items-center gap-2 font-display text-2xl hover:text-mint">
-                <PhoneIcon className="h-5 w-5" /> {clinic.phone}
-              </a>
-            </div>
-          </div>
-
-          {/* cartão do formulário */}
-          <Reveal delay={0.1}>
-            <div className="relative overflow-hidden rounded-4xl bg-sand-50 text-ink shadow-lift">
-              {/* barra de progresso */}
-              <div className="h-1.5 w-full bg-sand-200">
-                <motion.div
-                  className="h-full bg-gradient-to-r from-petrol-500 to-mint"
-                  animate={{ width: sent ? '100%' : `${((step + 1) / 5) * 100}%` }}
-                  transition={{ duration: 0.7, ease }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between px-6 pt-6 sm:px-9 sm:pt-8">
-                <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-muted">
-                  {sent ? '✓' : `${step + 1} / 5`} · {sent ? t(tx.booking.done) : t(tx.booking.steps[step])}
-                </span>
-                {step > 0 && !sent && (
-                  <button onClick={() => goto(step - 1)} className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-ink">
-                    <ChevronLeft className="h-4 w-4" /> {t(tx.booking.back)}
+          <ol className="mt-12 hidden border-t border-white/10 lg:block">
+            {tx.booking.steps.map((s, i) => {
+              const done = i < step || sent;
+              const current = i === step && !sent;
+              return (
+                <li key={i} className="border-b border-white/10">
+                  <button
+                    disabled={i > step || sent}
+                    onClick={() => goto(i)}
+                    className="flex w-full items-center justify-between py-4 text-left"
+                  >
+                    <span className={`flex items-center gap-4 text-[15px] transition-colors ${current ? 'text-white' : done ? 'text-white/70' : 'text-white/35'}`}>
+                      <span className="w-5 text-[12px] tabular-nums text-white/40">0{i + 1}</span>
+                      {t(s)}
+                    </span>
+                    {done && <IconCheck size={16} stroke={1.8} className="text-white/60" />}
+                    {current && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
                   </button>
-                )}
-              </div>
+                </li>
+              );
+            })}
+          </ol>
 
-              <div className="relative min-h-[470px] px-6 pb-7 pt-4 sm:px-9 sm:pb-9">
-                <AnimatePresence mode="wait" custom={dir}>
-                  {sent ? (
-                    <motion.div
-                      key="sent"
-                      initial={{ opacity: 0, scale: 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.6, ease }}
-                      className="flex min-h-[420px] flex-col items-center justify-center text-center"
+          <div className="mt-auto hidden pt-12 lg:block">
+            <p className="text-[13px] text-white/45">{t(tx.booking.or)}</p>
+            <a href={clinic.phoneHref} className="mt-2 inline-flex items-center gap-2.5 text-[20px] font-light tracking-[-0.01em] hover:text-white/80">
+              <IconPhone size={18} stroke={1.5} /> {clinic.phone}
+            </a>
+          </div>
+        </div>
+
+        {/* formulário */}
+        <Reveal delay={0.1} className="lg:col-span-7 lg:col-start-6">
+          <div className="overflow-hidden rounded-3xl bg-paper text-ink">
+            <div className="h-[3px] bg-stone-100">
+              <motion.div className="h-full bg-petrol" animate={{ width: sent ? '100%' : `${((step + 1) / 5) * 100}%` }} transition={{ duration: 0.7, ease }} />
+            </div>
+
+            <div className="flex items-center justify-between px-6 pt-6 sm:px-10 sm:pt-8">
+              <span className="text-[12.5px] tabular-nums text-muted">
+                {sent ? t(tx.booking.done) : `${t(tx.booking.steps[step])} · ${step + 1}/5`}
+              </span>
+              {step > 0 && !sent && (
+                <button onClick={() => goto(step - 1)} className="inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-ink">
+                  <IconArrowLeft size={15} stroke={1.6} /> {t(tx.booking.back)}
+                </button>
+              )}
+            </div>
+
+            <div className="relative min-h-[480px] px-6 pb-8 pt-5 sm:px-10 sm:pb-10">
+              <AnimatePresence mode="wait" custom={dir}>
+                {sent ? (
+                  <motion.div
+                    key="sent"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.6, ease }}
+                    className="flex min-h-[430px] flex-col items-center justify-center text-center"
+                  >
+                    <motion.span
+                      initial={{ scale: 0.6, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.6, ease, delay: 0.1 }}
+                      className="grid h-16 w-16 place-items-center rounded-full border border-petrol text-petrol"
                     >
-                      <motion.span
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}
-                        className="grid h-20 w-20 place-items-center rounded-full bg-mint text-ink"
-                      >
-                        <CheckIcon className="h-9 w-9" />
-                      </motion.span>
-                      <h3 className="mt-6 font-display text-3xl font-light">{t(tx.booking.done)}</h3>
-                      <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-muted">{t(tx.booking.doneText)}</p>
-                      <div className="mt-8 flex flex-wrap justify-center gap-3">
-                        <Button href={waUrl} target="_blank" variant="primary">
-                          <span className="inline-flex items-center gap-2">
-                            <WhatsappIcon className="h-4 w-4" /> WhatsApp
-                          </span>
-                        </Button>
-                        <button onClick={reset} className="px-4 text-[14px] font-semibold text-muted hover:text-ink">
-                          {t(tx.booking.again)}
-                        </button>
-                      </div>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key={step}
-                      custom={dir}
-                      variants={variants}
-                      initial="enter"
-                      animate="center"
-                      exit="exit"
-                      transition={{ duration: 0.45, ease }}
-                    >
-                      {/* 1. Tratamento */}
-                      {step === 0 && (
-                        <div>
-                          <h3 className="font-display text-[1.7rem] font-light">{t(tx.booking.q1)}</h3>
-                          <div className="no-scrollbar mt-5 grid max-h-[400px] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2" data-lenis-prevent>
-                            {options.map((o) => {
-                              const sel = treatment === o.id;
-                              return (
-                                <button
-                                  key={o.id}
-                                  onClick={() => {
-                                    setTreatment(o.id);
-                                    setTimeout(() => goto(1), 180);
-                                  }}
-                                  className={`group flex items-center gap-3 rounded-2xl border p-2.5 pr-4 text-left transition-all duration-300 ${
-                                    sel ? 'border-petrol bg-petrol text-sand-50' : 'border-ink/10 bg-white hover:-translate-y-0.5 hover:border-petrol/40 hover:shadow-soft'
-                                  }`}
-                                >
-                                  {o.image ? (
-                                    <img src={o.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                                  ) : (
-                                    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${o.id === 'urgencia' ? 'bg-gold/25 text-[#8a6a33]' : 'bg-mint/40 text-petrol'}`}>
-                                      {o.id === 'urgencia' ? (
-                                        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden>
-                                          <path d="M12 3v10m0 4v.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-                                        </svg>
-                                      ) : (
-                                        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden>
-                                          <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="2" />
-                                          <path d="m16 16 4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                                        </svg>
-                                      )}
-                                    </span>
-                                  )}
-                                  <span className="min-w-0">
-                                    <span className="block truncate text-[14.5px] font-bold">{t(o.title)}</span>
-                                    <span className={`block truncate text-[12.5px] ${sel ? 'text-sand-100/70' : 'text-muted'}`}>{t(o.sub)}</span>
+                      <IconCheck size={26} stroke={1.6} />
+                    </motion.span>
+                    <h3 className="mt-6 text-[1.9rem] font-light tracking-tighter2">{t(tx.booking.done)}</h3>
+                    <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-muted">{t(tx.booking.doneText)}</p>
+                    <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+                      <Button href={waUrl} target="_blank" icon={<IconBrandWhatsapp size={18} stroke={1.6} />} arrow={false}>
+                        WhatsApp
+                      </Button>
+                      <button onClick={reset} className="text-[14px] text-muted underline-offset-4 hover:text-ink hover:underline">
+                        {t(tx.booking.again)}
+                      </button>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={step}
+                    custom={dir}
+                    initial={{ x: dir * 30, opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    exit={{ x: dir * -30, opacity: 0 }}
+                    transition={{ duration: 0.4, ease }}
+                  >
+                    {step === 0 && (
+                      <Step title={t(tx.booking.q1)}>
+                        <div className="no-scrollbar grid max-h-[410px] gap-2 overflow-y-auto sm:grid-cols-2" data-lenis-prevent>
+                          {options.map((o) => {
+                            const sel = treatment === o.id;
+                            return (
+                              <button
+                                key={o.id}
+                                onClick={() => {
+                                  setTreatment(o.id);
+                                  window.setTimeout(() => goto(1), 160);
+                                }}
+                                className={`flex items-center gap-3.5 rounded-xl border p-2.5 pr-4 text-left ${choice(sel)}`}
+                              >
+                                {o.image ? (
+                                  <img src={o.image} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                                ) : (
+                                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg ${sel ? 'bg-white/15' : 'bg-stone-100 text-petrol'}`}>
+                                    {o.id === 'urgencia' ? <IconAlertCircle size={20} stroke={1.5} /> : <IconStethoscope size={20} stroke={1.5} />}
                                   </span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                                )}
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[14.5px] font-medium">{t(o.title)}</span>
+                                  <span className={`block truncate text-[12.5px] ${sel ? 'text-white/70' : 'text-muted'}`}>{t(o.sub)}</span>
+                                </span>
+                              </button>
+                            );
+                          })}
                         </div>
-                      )}
+                      </Step>
+                    )}
 
-                      {/* 2. Dia */}
-                      {step === 1 && (
-                        <div>
-                          <h3 className="font-display text-[1.7rem] font-light">{t(tx.booking.q2)}</h3>
-                          {opt && <p className="mt-1 text-[14px] text-muted">{t(opt.title)}</p>}
-                          <div className="mt-5 grid grid-cols-4 gap-2 sm:grid-cols-7">
-                            {days.map((d) => {
-                              const avail = slotsFor(d).length > 0;
-                              const sel = day && sameDay(d, day);
-                              return (
-                                <button
-                                  key={d.toISOString()}
-                                  disabled={!avail}
-                                  onClick={() => {
-                                    setDay(d);
-                                    setTime(null);
-                                    setTimeout(() => goto(2), 180);
-                                  }}
-                                  className={`flex flex-col items-center rounded-2xl border py-2.5 transition-all duration-300 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-transparent disabled:opacity-30 ${
-                                    sel ? 'border-petrol bg-petrol text-sand-50 shadow-soft' : 'border-ink/10 bg-white hover:-translate-y-0.5 hover:border-petrol/40'
-                                  }`}
-                                  aria-label={d.toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' })}
-                                >
-                                  <span className={`text-[10.5px] font-bold uppercase tracking-wider ${sel ? 'text-mint' : 'text-muted'}`}>
-                                    {d.toLocaleDateString(locale(lang), { weekday: 'short' }).replace('.', '')}
-                                  </span>
-                                  <span className="font-display text-xl leading-tight">{d.getDate()}</span>
-                                  <span className={`text-[10.5px] ${sel ? 'text-sand-100/70' : 'text-muted'}`}>
-                                    {d.toLocaleDateString(locale(lang), { month: 'short' }).replace('.', '')}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                    {step === 1 && (
+                      <Step title={t(tx.booking.q2)} sub={opt ? t(opt.title) : undefined}>
+                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                          {days.map((d) => {
+                            const avail = slotsFor(d).length > 0;
+                            const sel = !!day && sameDay(d, day);
+                            return (
+                              <button
+                                key={d.toISOString()}
+                                disabled={!avail}
+                                onClick={() => {
+                                  setDay(d);
+                                  setTime(null);
+                                  window.setTimeout(() => goto(2), 160);
+                                }}
+                                className={`flex flex-col items-center rounded-xl border py-2.5 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-transparent disabled:opacity-30 ${choice(sel)}`}
+                                aria-label={d.toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' })}
+                              >
+                                <span className={`text-[10.5px] uppercase tracking-wider ${sel ? 'text-white/70' : 'text-muted'}`}>
+                                  {d.toLocaleDateString(locale(lang), { weekday: 'short' }).replace('.', '')}
+                                </span>
+                                <span className="text-[19px] font-light leading-tight tabular-nums">{d.getDate()}</span>
+                                <span className={`text-[10.5px] ${sel ? 'text-white/70' : 'text-muted'}`}>
+                                  {d.toLocaleDateString(locale(lang), { month: 'short' }).replace('.', '')}
+                                </span>
+                              </button>
+                            );
+                          })}
                         </div>
-                      )}
+                      </Step>
+                    )}
 
-                      {/* 3. Hora */}
-                      {step === 2 && day && (
-                        <div>
-                          <h3 className="font-display text-[1.7rem] font-light">{t(tx.booking.q3)}</h3>
-                          <p className="mt-1 text-[14px] capitalize text-muted">{dateLabel}</p>
-                          {slots.length === 0 && <p className="mt-6 text-muted">{t(tx.booking.noSlots)}</p>}
-                          {[
-                            { label: tx.booking.morning, list: slots.filter((s) => s < 13 * 60) },
-                            { label: tx.booking.afternoon, list: slots.filter((s) => s >= 13 * 60) },
-                          ].map(
-                            (g) =>
-                              g.list.length > 0 && (
-                                <div key={g.label.pt} className="mt-5">
-                                  <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-muted">{t(g.label)}</p>
-                                  <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-5">
-                                    {g.list.map((m) => (
-                                      <button
-                                        key={m}
-                                        onClick={() => {
-                                          setTime(m);
-                                          setTimeout(() => goto(3), 180);
-                                        }}
-                                        className={`rounded-xl border py-2.5 text-[14px] font-semibold tabular-nums transition-all duration-300 ${
-                                          time === m ? 'border-petrol bg-petrol text-sand-50' : 'border-ink/10 bg-white hover:-translate-y-0.5 hover:border-petrol/40'
-                                        }`}
-                                      >
-                                        {fmtTime(m)}
-                                      </button>
-                                    ))}
-                                  </div>
+                    {step === 2 && day && (
+                      <Step title={t(tx.booking.q3)} sub={dateLabel}>
+                        {slots.length === 0 && <p className="text-muted">{t(tx.booking.noSlots)}</p>}
+                        {[
+                          { label: tx.booking.morning, list: slots.filter((s) => s < 13 * 60) },
+                          { label: tx.booking.afternoon, list: slots.filter((s) => s >= 13 * 60) },
+                        ].map(
+                          (g) =>
+                            g.list.length > 0 && (
+                              <div key={g.label.pt} className="mb-6">
+                                <p className="mb-2.5 text-[12px] uppercase tracking-[0.14em] text-muted">{t(g.label)}</p>
+                                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                                  {g.list.map((m) => (
+                                    <button
+                                      key={m}
+                                      onClick={() => {
+                                        setTime(m);
+                                        window.setTimeout(() => goto(3), 160);
+                                      }}
+                                      className={`rounded-lg border py-2.5 text-[14px] tabular-nums ${choice(time === m)}`}
+                                    >
+                                      {fmtTime(m)}
+                                    </button>
+                                  ))}
                                 </div>
-                              ),
-                          )}
-                          <p className="mt-6 text-[12.5px] text-muted">{t(tx.booking.hint)}</p>
-                        </div>
-                      )}
+                              </div>
+                            ),
+                        )}
+                        <p className="text-[12.5px] text-muted">{t(tx.booking.hint)}</p>
+                      </Step>
+                    )}
 
-                      {/* 4. Dados */}
-                      {step === 3 && (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            if (validate()) goto(4);
-                          }}
-                          noValidate
-                        >
-                          <h3 className="font-display text-[1.7rem] font-light">{t(tx.booking.q4)}</h3>
-                          <div className="mt-5 space-y-4">
+                    {step === 3 && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (validate()) goto(4);
+                        }}
+                        noValidate
+                      >
+                        <Step title={t(tx.booking.q4)}>
+                          <div className="space-y-4">
                             <Field label={t(tx.booking.name)} error={errors.name}>
-                              <input
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                autoComplete="name"
-                                className="input"
-                                placeholder="Maria Silva"
-                              />
+                              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="input" />
                             </Field>
                             <Field label={t(tx.booking.phone)} error={errors.phone}>
                               <input
@@ -397,92 +331,87 @@ export function Booking() {
                                 autoComplete="tel"
                                 inputMode="tel"
                                 className="input"
-                                placeholder="912 345 678"
+                                placeholder="+351"
                               />
                             </Field>
                             <Field label={t(tx.booking.notes)}>
                               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="input resize-none" />
                             </Field>
-                            <label className="flex cursor-pointer items-center gap-3 text-[14px]">
-                              <span
-                                className={`grid h-6 w-6 place-items-center rounded-lg border transition-colors ${first ? 'border-petrol bg-petrol text-sand-50' : 'border-ink/20 bg-white'}`}
-                              >
-                                {first && <CheckIcon className="h-4 w-4" />}
+                            <label className="flex cursor-pointer items-center gap-3 pt-1 text-[14px]">
+                              <span className={`grid h-5 w-5 place-items-center rounded-md border transition-colors ${first ? 'border-petrol bg-petrol text-white' : 'border-ink/25 bg-white'}`}>
+                                {first && <IconCheck size={13} stroke={2.4} />}
                               </span>
                               <input type="checkbox" className="sr-only" checked={first} onChange={(e) => setFirst(e.target.checked)} />
                               {t(tx.booking.firstVisit)}
                             </label>
                           </div>
-                          <Button type="submit" className="mt-7 w-full sm:w-auto">
+                          <Button type="submit" className="mt-8">
                             {t(tx.booking.next)}
                           </Button>
-                        </form>
-                      )}
+                        </Step>
+                      </form>
+                    )}
 
-                      {/* 5. Confirmar */}
-                      {step === 4 && opt && day && time !== null && (
-                        <div>
-                          <h3 className="font-display text-[1.7rem] font-light">{t(tx.booking.q5)}</h3>
-                          <dl className="mt-5 divide-y divide-ink/10 rounded-3xl border border-ink/10 bg-white">
-                            {[
-                              { k: tx.booking.summaryTreatment, v: t(opt.title), s: 0 },
-                              { k: tx.booking.summaryWhen, v: `${dateLabel} · ${fmtTime(time)}`, s: 1 },
-                              { k: tx.booking.summaryWho, v: `${name} · ${phone}`, s: 3 },
-                            ].map((row) => (
-                              <div key={row.k.pt} className="flex items-center justify-between gap-4 px-5 py-4">
-                                <div className="min-w-0">
-                                  <dt className="text-[11.5px] font-bold uppercase tracking-[0.14em] text-muted">{t(row.k)}</dt>
-                                  <dd className="mt-0.5 truncate text-[15px] font-semibold first-letter:uppercase">{row.v}</dd>
-                                </div>
-                                <button onClick={() => goto(row.s)} className="shrink-0 text-[12.5px] font-semibold text-petrol-500 hover:underline">
-                                  {lang === 'pt' ? 'Alterar' : 'Edit'}
-                                </button>
+                    {step === 4 && opt && day && time !== null && (
+                      <Step title={t(tx.booking.q5)}>
+                        <dl className="divide-y divide-line border-y border-line">
+                          {[
+                            { k: tx.booking.summaryTreatment, v: t(opt.title), s: 0 },
+                            { k: tx.booking.summaryWhen, v: `${dateLabel} · ${fmtTime(time)}`, s: 1 },
+                            { k: tx.booking.summaryWho, v: `${name} · ${phone}`, s: 3 },
+                          ].map((row) => (
+                            <div key={row.k.pt} className="flex items-center justify-between gap-4 py-4">
+                              <div className="min-w-0">
+                                <dt className="text-[12px] uppercase tracking-[0.14em] text-muted">{t(row.k)}</dt>
+                                <dd className="mt-1 truncate text-[15.5px] first-letter:uppercase">{row.v}</dd>
                               </div>
-                            ))}
-                          </dl>
-                          <Button
-                            href={waUrl}
-                            target="_blank"
-                            size="lg"
-                            className="mt-7 w-full"
-                            onClick={() => setTimeout(() => setSent(true), 400)}
-                          >
-                            <span className="inline-flex items-center gap-2">
-                              <WhatsappIcon className="h-5 w-5" /> {t(tx.booking.send)}
-                            </span>
-                          </Button>
-                          <p className="mt-4 text-center text-[12.5px] text-muted">{t(tx.booking.hint)}</p>
-                        </div>
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                              <button onClick={() => goto(row.s)} className="shrink-0 text-[13px] text-petrol underline-offset-4 hover:underline">
+                                {t(tx.booking.edit)}
+                              </button>
+                            </div>
+                          ))}
+                        </dl>
+                        <Button
+                          href={waUrl}
+                          target="_blank"
+                          size="lg"
+                          className="mt-8 w-full"
+                          icon={<IconBrandWhatsapp size={19} stroke={1.6} />}
+                          arrow={false}
+                          onClick={() => window.setTimeout(() => setSent(true), 400)}
+                        >
+                          {t(tx.booking.send)}
+                        </Button>
+                        <p className="mt-4 text-center text-[12.5px] text-muted">{t(tx.booking.hint)}</p>
+                      </Step>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-          </Reveal>
-        </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+function Step({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
+  return (
+    <div>
+      <h3 className="text-[1.6rem] font-light tracking-tighter2">{title}</h3>
+      {sub && <p className="mt-1 text-[14px] capitalize text-muted">{sub}</p>}
+      <div className="mt-6">{children}</div>
+    </div>
+  );
+}
+
+function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[13px] font-semibold text-ink/80">{label}</span>
+      <span className="mb-1.5 block text-[13px] text-ink/70">{label}</span>
       {children}
-      <AnimatePresence>
-        {error && (
-          <motion.span
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="mt-1.5 block text-[12.5px] font-semibold text-[#B4483F]"
-          >
-            {error}
-          </motion.span>
-        )}
-      </AnimatePresence>
+      {error && <span className="mt-1.5 block text-[12.5px] text-[#A8443B]">{error}</span>}
     </label>
   );
 }

@@ -19,26 +19,19 @@ const webp = (input, out, { width = 1400, extract, quality = 80 } = {}) => {
 };
 
 // 1) Todas as imagens, mesma estrutura de pastas
-const folders = ['marca', 'clinica', 'equipa', 'tratamentos', 'avaliacoes', 'instagram'];
+const folders = ['marca', 'clinica', 'equipa', 'tratamentos', 'avaliacoes', 'instagram', 'galeria'];
 for (const folder of folders) {
   const dir = join(SRC, folder);
   mkdirSync(join(OUT, folder), { recursive: true });
   for (const f of readdirSync(dir)) {
     const { name, ext } = parse(f);
     if (ext === '.svg') continue;
-    const width = folder === 'avaliacoes' || folder === 'marca' ? 900 : 1400;
+    const width = folder === 'galeria' ? 2200 : folder === 'avaliacoes' || folder === 'marca' ? 900 : folder === 'equipa' ? 900 : 1400;
     await webp(join(dir, f), join(OUT, folder, `${name}.webp`), { width });
   }
 }
 
-// 2) Fundadores recortados dos posts do Instagram (sem o texto do post)
-mkdirSync(join(OUT, 'equipa'), { recursive: true });
-await webp(join(SRC, 'instagram/dr-rodrigo-proposito.jpg'), join(OUT, 'equipa/rodrigo-gouveia.webp'), {
-  extract: { left: 0, top: 25, width: 278, height: 742 },
-});
-await webp(join(SRC, 'instagram/dra-paula-historia-2000.jpg'), join(OUT, 'equipa/paula-clemente.webp'), {
-  extract: { left: 505, top: 90, width: 215, height: 729 },
-});
+// 2) (os retratos dos fundadores vêm agora da página da equipa)
 
 await webp(join(SRC, 'instagram/foto-equipa-completa.jpg'), join(OUT, 'equipa/equipa-grupo.webp'), {
   extract: { left: 0, top: 235, width: 720, height: 589 },

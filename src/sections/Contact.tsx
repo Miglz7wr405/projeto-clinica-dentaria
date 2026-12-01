@@ -1,150 +1,116 @@
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { useEffect, useState } from 'react';
+import { IconArrowUpRight, IconBrandFacebook, IconBrandInstagram, IconBrandWhatsapp } from '@tabler/icons-react';
 import { clinic } from '../data/clinic';
 import { tx, useLang } from '../i18n';
-import {
-  Button,
-  ClockIcon,
-  FacebookIcon,
-  InstagramIcon,
-  PhoneIcon,
-  PinIcon,
-  Reveal,
-  SplitWords,
-  WhatsappIcon,
-  ease,
-} from '../components/ui';
+import { Button, Logo, Reveal, ease } from '../components/ui';
 import { scrollToId, useBooking } from '../components/booking-store';
 
-function OpenNow() {
-  const { lang } = useLang();
+function useOpenNow() {
   const [open, setOpen] = useState<boolean | null>(null);
   useEffect(() => {
-    // hora de Lisboa
     const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Lisbon' }));
     const m = now.getHours() * 60 + now.getMinutes();
-    const day = now.getDay();
-    const blocks = day === 0 || day === 6 ? [] : [[540, 780], [840, day === 4 ? 1080 : 1140]];
+    const d = now.getDay();
+    const blocks = d === 0 || d === 6 ? [] : [[540, 780], [840, d === 4 ? 1080 : 1140]];
     setOpen(blocks.some(([a, b]) => m >= a && m < b));
   }, []);
-  if (open === null) return null;
-  return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-[12px] font-bold ${open ? 'bg-mint/30 text-petrol' : 'bg-ink/5 text-muted'}`}>
-      <span className={`h-2 w-2 rounded-full ${open ? 'animate-pulse bg-petrol-500' : 'bg-muted/50'}`} />
-      {open ? (lang === 'pt' ? 'Aberto agora' : 'Open now') : lang === 'pt' ? 'Fechado agora' : 'Closed now'}
-    </span>
-  );
+  return open;
 }
 
 export function Contact() {
   const { t } = useLang();
+  const open = useOpenNow();
+  const row = 'grid gap-2 border-b border-line py-6 sm:grid-cols-[150px_1fr]';
+  const k = 'text-[12px] uppercase tracking-[0.14em] text-muted pt-1';
   return (
-    <section id="contactos" className="relative py-20 sm:py-28">
-      <div className="container-x">
-        <div className="max-w-2xl">
+    <section id="contactos" className="relative py-24 sm:py-32">
+      <div className="wrap grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-5">
           <Reveal>
-            <span className="tag">{t(tx.contact.tag)}</span>
+            <p className="eyebrow">{t(tx.contact.label)}</p>
           </Reveal>
-          <SplitWords as="h2" text={t(tx.contact.title)} className="h2 mt-6" />
-        </div>
+          <Reveal delay={0.06}>
+            <h2 className="h2 mt-5">{t(tx.contact.title)}</h2>
+          </Reveal>
 
-        <div className="mt-12 grid gap-5 lg:grid-cols-[1fr_1.25fr]">
-          <div className="grid gap-5">
-            <Reveal className="card p-7">
-              <div className="flex items-start gap-4">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sand-100 text-petrol">
-                  <PinIcon className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-muted">{t(tx.contact.address)}</p>
-                  <p className="mt-1.5 text-[15.5px] font-semibold leading-relaxed">
-                    {clinic.address.line1}
-                    <br />
-                    {clinic.address.line2}
-                    <br />
-                    {clinic.address.line3}
-                  </p>
-                  <a
-                    href={clinic.mapLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-petrol-500 transition-all hover:gap-2.5"
-                  >
-                    {t(tx.contact.directions)} →
-                  </a>
-                </div>
+          <Reveal delay={0.12} className="mt-12 border-t border-line">
+            <div className={row}>
+              <p className={k}>{t(tx.contact.address)}</p>
+              <div className="text-[15.5px] leading-relaxed">
+                {clinic.address.line1}
+                <br />
+                {clinic.address.line2}
+                <br />
+                {clinic.address.line3}
+                <a
+                  href={clinic.mapLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 flex w-fit items-center gap-1 text-[14px] text-petrol underline-offset-4 hover:underline"
+                >
+                  {t(tx.contact.directions)} <IconArrowUpRight size={15} stroke={1.6} />
+                </a>
               </div>
-            </Reveal>
-
-            <Reveal delay={0.08} className="card p-7">
-              <div className="flex items-start gap-4">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sand-100 text-petrol">
-                  <PhoneIcon className="h-5 w-5" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-muted">{t(tx.contact.phones)}</p>
-                  <a href={clinic.phoneHref} className="mt-1.5 block text-[16px] font-semibold hover:text-petrol-500">
-                    {clinic.phone}
-                  </a>
-                  <p className="text-[11.5px] text-muted">{t(tx.contact.landline)}</p>
+            </div>
+            <div className={row}>
+              <p className={k}>{t(tx.contact.phones)}</p>
+              <div className="space-y-2 text-[15.5px]">
+                <a href={clinic.phoneHref} className="block hover:text-petrol">
+                  {clinic.phone}
+                  <span className="block text-[12px] text-muted">{t(tx.contact.landline)}</span>
+                </a>
+                <div>
                   {clinic.mobiles.map((m) => (
-                    <a key={m.href} href={m.href} className="mt-2 block text-[16px] font-semibold hover:text-petrol-500">
+                    <a key={m.href} href={m.href} className="block hover:text-petrol">
                       {m.label}
                     </a>
                   ))}
-                  <p className="text-[11.5px] text-muted">{t(tx.contact.mobile)}</p>
-                  <a href={`mailto:${clinic.email}`} className="mt-3 block truncate text-[15px] font-semibold text-petrol-500 hover:underline">
-                    {clinic.email}
-                  </a>
+                  <span className="block text-[12px] text-muted">{t(tx.contact.mobile)}</span>
                 </div>
+                <a href={`mailto:${clinic.email}`} className="block pt-1 text-petrol hover:underline">
+                  {clinic.email}
+                </a>
               </div>
-            </Reveal>
-
-            <Reveal delay={0.16} className="card p-7">
-              <div className="flex items-start gap-4">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sand-100 text-petrol">
-                  <ClockIcon className="h-5 w-5" />
-                </span>
-                <div className="w-full">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-muted">{t(tx.contact.hours)}</p>
-                    <OpenNow />
+            </div>
+            <div className={row}>
+              <p className={k}>{t(tx.contact.hours)}</p>
+              <div className="text-[15.5px]">
+                {open !== null && (
+                  <p className={`mb-3 flex items-center gap-2 text-[13px] ${open ? 'text-petrol' : 'text-muted'}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${open ? 'bg-petrol' : 'bg-muted/50'}`} />
+                    {open ? t(tx.contact.openNow) : t(tx.contact.closedNow)}
+                  </p>
+                )}
+                <dl className="space-y-1.5">
+                  <div className="flex justify-between gap-4">
+                    <dt>{t(tx.contact.weekdays)}</dt>
+                    <dd className="tabular-nums text-muted">9h–13h · 14h–19h</dd>
                   </div>
-                  <dl className="mt-3 space-y-2 text-[14.5px]">
-                    <div className="flex justify-between gap-4">
-                      <dt>{t(tx.contact.weekdays)}</dt>
-                      <dd className="text-right font-semibold tabular-nums">9h–13h · 14h–19h</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt>{t(tx.contact.thursday)}</dt>
-                      <dd className="text-right font-semibold tabular-nums">9h–13h · 14h–18h</dd>
-                    </div>
-                    <div className="flex justify-between gap-4 text-muted">
-                      <dt>{t(tx.contact.weekend)}</dt>
-                      <dd className="font-semibold">{t(tx.contact.closed)}</dd>
-                    </div>
-                  </dl>
-                </div>
+                  <div className="flex justify-between gap-4">
+                    <dt>{t(tx.contact.thursday)}</dt>
+                    <dd className="tabular-nums text-muted">9h–13h · 14h–18h</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt>{t(tx.contact.weekend)}</dt>
+                    <dd className="text-muted">{t(tx.contact.closed)}</dd>
+                  </div>
+                </dl>
               </div>
-            </Reveal>
-          </div>
-
-          <Reveal delay={0.1} className="relative min-h-[420px] overflow-hidden rounded-4xl bg-sand-100 shadow-soft">
-            <iframe
-              title="Mapa — Dental House Coimbra"
-              src={clinic.mapEmbed}
-              className="absolute inset-0 h-full w-full grayscale-[35%] contrast-[1.05]"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-            <div className="glass absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3 rounded-3xl p-3 pl-5 shadow-soft sm:left-auto sm:w-[340px]">
-              <img src="/media/marca/logo-dark.svg" alt="Dental House" className="h-7" />
-              <Button href={clinic.mapLink} target="_blank" size="sm">
-                {t(tx.contact.directions)}
-              </Button>
             </div>
           </Reveal>
         </div>
+
+        <Reveal delay={0.1} className="relative min-h-[440px] overflow-hidden rounded-3xl bg-stone-100 lg:col-span-7 lg:min-h-0">
+          <img src="/media/galeria/153-2J9A3388.webp" alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+          <iframe
+            title="Mapa — Dental House, Coimbra"
+            src={clinic.mapEmbed}
+            className="absolute inset-0 h-full w-full grayscale-[60%]"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </Reveal>
       </div>
     </section>
   );
@@ -153,147 +119,166 @@ export function Contact() {
 export function Footer() {
   const { t } = useLang();
   const { book } = useBooking();
+  const nav = [
+    { id: 'clinica', l: tx.nav.clinic },
+    { id: 'tratamentos', l: tx.nav.treatments },
+    { id: 'resultados', l: tx.nav.results },
+    { id: 'equipa', l: tx.nav.team },
+    { id: 'marcacao', l: tx.nav.book },
+  ];
   return (
-    <footer className="px-3 pb-3 sm:px-5 sm:pb-5">
-      <div className="noise relative mx-auto max-w-[1400px] overflow-hidden rounded-[2rem] bg-petrol text-sand-50 sm:rounded-5xl">
-        <div className="pointer-events-none absolute -right-32 -top-32 h-[420px] w-[420px] rounded-full bg-mint/20 blur-[120px]" />
-        <div className="container-x relative pb-24 pt-16 sm:pb-10">
-          <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr]">
+    <footer className="relative overflow-hidden bg-petrol-700 text-white">
+      <div className="wrap pb-28 pt-20 sm:pb-12">
+        <div className="grid grid-cols-1 gap-14 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <Logo white className="h-10" />
+            <p className="mt-8 max-w-sm text-[1.6rem] font-light leading-snug tracking-tighter2">{t(tx.footer.tagline)}</p>
+            <Button variant="light" className="mt-8" onClick={() => book()}>
+              {t(tx.nav.book)}
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:col-span-7">
             <div>
-              <img src="/media/marca/logo-light.svg" alt="Dental House" className="h-10" />
-              <p className="mt-6 max-w-sm font-display text-3xl font-light leading-tight">
-                {t({ pt: 'A casa do seu sorriso, em Coimbra.', en: 'The home of your smile, in Coimbra.' })}
-              </p>
-              <Button variant="mint" className="mt-8" onClick={() => book()}>
-                {t(tx.nav.book)}
-              </Button>
-            </div>
-            <div>
-              <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-sand-100/50">{t(tx.contact.tag)}</p>
-              <ul className="mt-4 space-y-2 text-[14.5px] text-sand-100/85">
+              <p className="text-[12px] uppercase tracking-[0.14em] text-white/45">{t(tx.contact.label)}</p>
+              <ul className="mt-5 space-y-2.5 text-[14.5px] text-white/80">
                 <li>
-                  <a href={clinic.phoneHref} className="hover:text-mint">
+                  <a href={clinic.phoneHref} className="hover:text-white">
                     {clinic.phone}
                   </a>
                 </li>
                 {clinic.mobiles.map((m) => (
                   <li key={m.href}>
-                    <a href={m.href} className="hover:text-mint">
+                    <a href={m.href} className="hover:text-white">
                       {m.label}
                     </a>
                   </li>
                 ))}
                 <li>
-                  <a href={`mailto:${clinic.email}`} className="hover:text-mint">
+                  <a href={`mailto:${clinic.email}`} className="hover:text-white">
                     {clinic.email}
                   </a>
-                </li>
-                <li className="pt-2 text-sand-100/60">
-                  {clinic.address.line2}, {clinic.address.line3}
                 </li>
               </ul>
             </div>
             <div>
-              <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-sand-100/50">Menu</p>
-              <ul className="mt-4 space-y-2 text-[14.5px] text-sand-100/85">
-                {(['sobre', 'tratamentos', 'resultados', 'equipa', 'marcacao'] as const).map((id, i) => (
-                  <li key={id}>
-                    <button onClick={() => scrollToId(id)} className="hover:text-mint">
-                      {t([tx.nav.about, tx.nav.treatments, tx.nav.results, tx.nav.team, tx.nav.book][i])}
+              <p className="text-[12px] uppercase tracking-[0.14em] text-white/45">Menu</p>
+              <ul className="mt-5 space-y-2.5 text-[14.5px] text-white/80">
+                {nav.map((n) => (
+                  <li key={n.id}>
+                    <button onClick={() => scrollToId(n.id)} className="hover:text-white">
+                      {t(n.l)}
                     </button>
                   </li>
                 ))}
               </ul>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <p className="text-[12px] uppercase tracking-[0.14em] text-white/45">{t(tx.contact.address)}</p>
+              <p className="mt-5 text-[14.5px] leading-relaxed text-white/80">
+                {clinic.address.line1}
+                <br />
+                {clinic.address.line2}
+                <br />
+                {clinic.address.line3}
+              </p>
               <div className="mt-6 flex gap-2">
-                <a href={clinic.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="grid h-10 w-10 place-items-center rounded-full bg-white/10 transition hover:bg-mint hover:text-ink">
-                  <InstagramIcon className="h-5 w-5" />
-                </a>
-                <a href={clinic.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="grid h-10 w-10 place-items-center rounded-full bg-white/10 transition hover:bg-mint hover:text-ink">
-                  <FacebookIcon className="h-5 w-5" />
-                </a>
+                {[
+                  { href: clinic.instagram, I: IconBrandInstagram, l: 'Instagram' },
+                  { href: clinic.facebook, I: IconBrandFacebook, l: 'Facebook' },
+                ].map(({ href, I, l }) => (
+                  <a
+                    key={l}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={l}
+                    className="grid h-10 w-10 place-items-center rounded-full border border-white/20 transition-colors hover:bg-white hover:text-ink"
+                  >
+                    <I size={18} stroke={1.5} />
+                  </a>
+                ))}
               </div>
             </div>
           </div>
+        </div>
 
-          <p className="pointer-events-none mt-14 select-none text-center font-display text-[18vw] font-light leading-[0.8] tracking-tight text-white/[0.06] lg:text-[13rem]" aria-hidden>
-            Dental House
+        <div className="mt-16 flex flex-col gap-3 border-t border-white/15 pt-6 text-[12.5px] text-white/50 lg:flex-row lg:items-center lg:justify-between">
+          <p>
+            © {new Date().getFullYear()} {clinic.legalName}. {t(tx.footer.rights)}
           </p>
-
-          <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-6 text-[12px] text-sand-100/55 lg:flex-row lg:items-center lg:justify-between">
-            <p>
-              © {new Date().getFullYear()} {clinic.legalName}. {t(tx.footer.rights)}
-            </p>
-            <p className="flex flex-wrap gap-x-4 gap-y-1">
-              <span>NIPC {clinic.nipc}</span>
-              <span>ERS {clinic.ers}</span>
-              <span>
-                {t(tx.footer.license)} {clinic.license}
-              </span>
-              <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-mint hover:underline">
-                {t(tx.footer.complaints)}
-              </a>
-            </p>
-          </div>
+          <p className="flex flex-wrap gap-x-5 gap-y-1">
+            <span>NIPC {clinic.nipc}</span>
+            <span>ERS {clinic.ers}</span>
+            <span>
+              {t(tx.footer.license)} {clinic.license}
+            </span>
+            <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className="hover:text-white">
+              {t(tx.footer.complaints)}
+            </a>
+          </p>
         </div>
       </div>
     </footer>
   );
 }
 
-/** Botão de WhatsApp fixo + barra "Marcar consulta" no telemóvel */
 export function FloatingActions() {
   const { t } = useLang();
   const { book } = useBooking();
   const { scrollY } = useScroll();
   const [show, setShow] = useState(false);
   const [nearBooking, setNearBooking] = useState(false);
-  useMotionValueEvent(scrollY, 'change', (v) => setShow(v > 500));
+  useMotionValueEvent(scrollY, 'change', (v) => setShow(v > window.innerHeight * 0.8));
 
   useEffect(() => {
     const el = document.getElementById('marcacao');
     if (!el) return;
-    const obs = new IntersectionObserver(([e]) => setNearBooking(e.isIntersecting), { threshold: 0.15 });
+    const obs = new IntersectionObserver(([e]) => setNearBooking(e.isIntersecting), { threshold: 0.1 });
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
 
-  const wa = `https://wa.me/${clinic.whatsapp}?text=${encodeURIComponent(t({ pt: 'Olá Dental House! Gostaria de mais informações.', en: 'Hello Dental House! I would like more information.' }))}`;
+  const wa = `https://wa.me/${clinic.whatsapp}?text=${encodeURIComponent(
+    t({ pt: 'Olá Dental House! Gostaria de mais informações.', en: 'Hello Dental House! I would like more information.' }),
+  )}`;
 
   return (
     <>
-      <motion.a
-        href={wa}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={t(tx.wa)}
-        initial={{ scale: 0, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 2 }}
-        className="group fixed bottom-24 right-4 z-40 flex items-center gap-2 sm:bottom-6 sm:right-6"
-      >
-        <span className="pointer-events-none hidden translate-x-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-ink opacity-0 shadow-soft transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100 sm:block">
-          {t(tx.wa)}
-        </span>
-        <span className="relative grid h-14 w-14 place-items-center rounded-full bg-[#25D366] text-white shadow-[0_12px_30px_-8px_rgba(37,211,102,.7)] transition-transform duration-300 group-hover:scale-110">
-          <span className="absolute inset-0 animate-pulseRing rounded-full bg-[#25D366]/60" />
-          <WhatsappIcon className="relative h-7 w-7" />
-        </span>
-      </motion.a>
+      <AnimatePresence>
+        {show && (
+          <motion.a
+            href={wa}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t(tx.wa)}
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={{ duration: 0.4, ease }}
+            className="group fixed bottom-[88px] right-4 z-40 flex items-center sm:bottom-8 sm:right-8"
+          >
+            <span className="pointer-events-none mr-3 hidden translate-x-2 whitespace-nowrap rounded-full bg-white px-4 py-2 text-[13px] text-ink opacity-0 shadow-card transition-all duration-500 ease-premium group-hover:translate-x-0 group-hover:opacity-100 sm:block">
+              {t(tx.wa)}
+            </span>
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-[#25D366] text-white shadow-float transition-transform duration-500 ease-premium group-hover:scale-105">
+              <IconBrandWhatsapp size={27} stroke={1.6} />
+            </span>
+          </motion.a>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {show && !nearBooking && (
           <motion.div
-            initial={{ y: 100, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 100, opacity: 0 }}
+            initial={{ y: 90 }}
+            animate={{ y: 0 }}
+            exit={{ y: 90 }}
             transition={{ duration: 0.5, ease }}
-            className="fixed inset-x-3 bottom-3 z-40 sm:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur-xl sm:hidden"
           >
-            <div className="flex items-center justify-between gap-3 rounded-full bg-ink p-1.5 pl-5 text-sand-50 shadow-lift">
-              <span className="text-[12.5px] font-semibold leading-tight">
-                {t({ pt: 'Marque online em 1 minuto', en: 'Book online in 1 minute' })}
-              </span>
-              <Button variant="mint" size="sm" onClick={() => book()}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[13px] leading-tight text-muted">{t(tx.mobileBar)}</span>
+              <Button size="sm" onClick={() => book()}>
                 {t(tx.nav.book)}
               </Button>
             </div>

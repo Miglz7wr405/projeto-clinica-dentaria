@@ -4,20 +4,19 @@ import { LangProvider } from './i18n';
 import { BookingProvider } from './components/booking-store';
 import { Header } from './sections/Header';
 import { Hero } from './sections/Hero';
-import { About, Marquee } from './sections/About';
+import { About, Gallery } from './sections/About';
 import { Treatments } from './sections/Treatments';
-import { FeatureVideo } from './sections/FeatureVideo';
-import { Rehab } from './sections/Rehab';
+import { Feature, Technology } from './sections/Feature';
 import { Results } from './sections/Results';
 import { Team } from './sections/Team';
-import { Reviews, Tips } from './sections/Reviews';
+import { Reviews } from './sections/Reviews';
 import { Booking } from './sections/Booking';
 import { Contact, FloatingActions, Footer } from './sections/Contact';
 
 function useSmoothScroll() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const lenis = new Lenis({ duration: 1.15, smoothWheel: true });
+    const lenis = new Lenis({ duration: 1.2, smoothWheel: true });
     (window as unknown as { __lenis?: Lenis }).__lenis = lenis;
     let id = 0;
     const raf = (time: number) => {
@@ -40,15 +39,14 @@ export default function App() {
         <Header />
         <main>
           <Hero />
-          <Marquee />
           <About />
+          <Gallery />
           <Treatments />
-          <FeatureVideo />
-          <Rehab />
+          <Feature />
+          <Technology />
           <Results />
           <Team />
           <Reviews />
-          <Tips />
           <Booking />
           <Contact />
         </main>

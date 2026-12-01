@@ -1,120 +1,98 @@
-import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion';
-import { useRef } from 'react';
-import { clinic } from '../data/clinic';
 import { tx, useLang } from '../i18n';
-import { Counter, Reveal, SplitWords, Stars } from '../components/ui';
-
-export function Marquee() {
-  const { t } = useLang();
-  const items = [...tx.marquee, ...tx.marquee];
-  return (
-    <div className="relative mt-6 overflow-hidden py-5" aria-hidden>
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-sand-50 to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-sand-50 to-transparent" />
-      <div className="flex w-max animate-marquee items-center gap-10 hover:[animation-play-state:paused]">
-        {[...items, ...items].map((m, i) => (
-          <span key={i} className="flex items-center gap-10 whitespace-nowrap">
-            <span className="font-display text-2xl font-light italic text-ink/70 sm:text-3xl">{t(m)}</span>
-            <svg viewBox="0 0 24 24" className="h-4 w-4 text-petrol-500" aria-hidden>
-              <path fill="currentColor" d="M12 0c.6 6.4 5.6 11.4 12 12-6.4.6-11.4 5.6-12 12-.6-6.4-5.6-11.4-12-12C6.4 11.4 11.4 6.4 12 0z" />
-            </svg>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
+import { PhotoReveal, Reveal } from '../components/ui';
 
 export function About() {
   const { t } = useLang();
-  const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
-  const y1 = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [60, -60]);
-  const y2 = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [120, -40]);
-
   return (
-    <section id="sobre" className="relative py-20 sm:py-28">
-      <div className="container-x grid items-center gap-14 lg:grid-cols-[1.1fr_1fr] lg:gap-20">
-        <div>
-          <Reveal>
-            <span className="tag">{t(tx.about.tag)}</span>
-          </Reveal>
-          <SplitWords as="h2" text={t(tx.about.title)} className="h2 mt-6 text-ink" />
-          <Reveal delay={0.1}>
-            <p className="mt-8 max-w-xl text-[16.5px] leading-relaxed text-muted">{t(tx.about.p1)}</p>
-          </Reveal>
-          <Reveal delay={0.18}>
-            <p className="mt-4 max-w-xl text-[16.5px] leading-relaxed text-muted">{t(tx.about.p2)}</p>
-          </Reveal>
+    <section id="clinica" className="relative py-24 sm:py-32 lg:py-40">
+      <div className="wrap">
+        <Reveal>
+          <p className="eyebrow">{t(tx.about.label)}</p>
+        </Reveal>
+        <Reveal delay={0.06}>
+          <h2 className="mt-6 max-w-[62rem] text-[1.9rem] font-light leading-[1.18] tracking-tighter2 sm:text-[2.6rem] lg:text-[3.1rem]">
+            {t(tx.about.title)}
+          </h2>
+        </Reveal>
 
-          <Reveal delay={0.25}>
-            <div className="mt-10 grid grid-cols-3 divide-x divide-ink/10 rounded-3xl bg-white p-5 shadow-soft sm:p-7">
-              <div className="pr-3 sm:pr-6">
-                <p className="font-display text-[1.75rem] font-light tracking-tight sm:text-5xl">
-                  <Counter to={clinic.years} suffix="+" />
-                </p>
-                <p className="mt-2 text-[12.5px] font-medium leading-snug text-muted">{t(tx.about.stat1)}</p>
-              </div>
-              <div className="px-3 sm:px-6">
-                <p className="font-display text-[1.75rem] font-light tracking-tight sm:text-5xl">
-                  <Counter to={clinic.patients} suffix="+" />
-                </p>
-                <p className="mt-2 text-[12.5px] font-medium leading-snug text-muted">{t(tx.about.stat2)}</p>
-              </div>
-              <div className="pl-3 sm:pl-6">
-                <p className="font-display text-[1.75rem] font-light tracking-tight sm:text-5xl">
-                  <Counter to={5} decimals={1} />
-                </p>
-                <div className="mt-2 flex flex-col gap-1">
-                  <Stars className="h-3 w-3" />
-                  <p className="text-[12.5px] font-medium leading-snug text-muted">{t(tx.about.stat3)}</p>
-                </div>
-              </div>
-            </div>
+        <div className="mt-16 grid grid-cols-1 gap-14 lg:mt-24 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-5">
+            <Reveal>
+              <p className="lead">{t(tx.about.p1)}</p>
+            </Reveal>
+            <Reveal delay={0.08}>
+              <p className="lead mt-5">{t(tx.about.p2)}</p>
+            </Reveal>
+
+            <dl className="mt-12 grid grid-cols-1 border-t border-line sm:grid-cols-2">
+              {tx.facts.map((f, i) => (
+                <Reveal key={i} delay={0.05 * i} className={`border-b border-line py-5 ${i % 2 === 0 ? 'sm:pr-6' : 'sm:border-l sm:pl-6'}`}>
+                  <dt className="text-[12px] font-medium uppercase tracking-[0.14em] text-muted">{t(f.k)}</dt>
+                  <dd className="mt-1.5 text-[15px] leading-snug text-ink">{t(f.v)}</dd>
+                </Reveal>
+              ))}
+            </dl>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:col-span-6 lg:col-start-7">
+            {[
+              { src: '/media/equipa/paula-clemente.webp', name: 'Dra. Paula Clemente', off: '' },
+              { src: '/media/equipa/rodrigo-gouveia.webp', name: 'Dr. Rodrigo Gouveia', off: 'mt-16 sm:mt-24' },
+            ].map((p, i) => (
+              <figure key={p.name} className={p.off}>
+                <PhotoReveal src={p.src} alt={p.name} delay={i * 0.12} className="aspect-[4/5] rounded-2xl bg-stone-100" imgClassName="object-top" />
+                <figcaption className="mt-4">
+                  <p className="text-[15.5px] font-medium tracking-[-0.01em]">{p.name}</p>
+                  <p className="mt-0.5 text-[13px] text-muted">
+                    {t(tx.about.founders)} · {t({ pt: 'Médicos Dentistas', en: 'Dentists' })}
+                  </p>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Gallery() {
+  const { t } = useLang();
+  const c = tx.gallery.captions;
+  const tile = (src: string, cap: { pt: string; en: string }, cls: string, delay = 0) => (
+    <figure className={`group relative overflow-hidden rounded-2xl bg-stone-100 ${cls}`}>
+      <PhotoReveal
+        src={src}
+        alt={t(cap)}
+        delay={delay}
+        className="absolute inset-0"
+        imgClassName="transition-transform duration-[1.6s] ease-premium group-hover:scale-[1.04]"
+      />
+      <figcaption className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-white/90 px-3 py-1.5 text-[12px] font-medium text-ink backdrop-blur">
+        {t(cap)}
+      </figcaption>
+    </figure>
+  );
+  return (
+    <section className="relative pb-24 sm:pb-32">
+      <div className="wrap">
+        <div className="mb-12 max-w-2xl">
+          <Reveal>
+            <p className="eyebrow">{t(tx.gallery.label)}</p>
+          </Reveal>
+          <Reveal delay={0.06}>
+            <h2 className="h2 mt-5">{t(tx.gallery.title)}</h2>
           </Reveal>
         </div>
 
-        <div ref={ref} className="relative mx-auto h-[480px] w-full max-w-[520px] sm:h-[600px]">
-          <div className="absolute inset-x-6 bottom-0 top-16 rounded-5xl bg-petrol" />
-          <div className="pointer-events-none absolute inset-x-6 bottom-0 top-16 overflow-hidden rounded-5xl">
-            <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-mint/30 blur-3xl" />
-            <p className="absolute bottom-6 left-8 font-display text-[7rem] font-light italic leading-none text-white/[0.07] sm:text-[9rem]">
-              2000
-            </p>
-          </div>
-
-          <motion.figure style={{ y: y1 }} className="absolute bottom-10 left-0 w-[48%]">
-            <div className="relative overflow-hidden rounded-4xl bg-sand-100 shadow-lift">
-              <img
-                src="/media/equipa/paula-clemente.webp"
-                alt="Dra. Paula Clemente"
-                loading="lazy"
-                className="aspect-[3/4.4] w-full object-cover object-top transition-transform duration-[1.2s] hover:scale-105"
-              />
-              <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/40 to-transparent p-4 pt-12 text-sand-50">
-                <p className="font-display text-[1.05rem] leading-tight sm:text-lg">Dra. Paula Clemente</p>
-                <p className="text-[11.5px] font-medium text-sand-200/85">{t({ pt: 'Cofundadora', en: 'Co-founder' })}</p>
-              </figcaption>
-            </div>
-
-          </motion.figure>
-
-          <motion.figure style={{ y: y2 }} className="absolute right-0 top-0 w-[48%]">
-            <div className="relative overflow-hidden rounded-4xl bg-sand-100 shadow-lift">
-              <img
-                src="/media/equipa/rodrigo-gouveia.webp"
-                alt="Dr. Rodrigo Gouveia"
-                loading="lazy"
-                className="aspect-[3/4.4] w-full object-cover object-top transition-transform duration-[1.2s] hover:scale-105"
-              />
-              <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/40 to-transparent p-4 pt-12 text-sand-50">
-                <p className="font-display text-[1.05rem] leading-tight sm:text-lg">Dr. Rodrigo Gouveia</p>
-                <p className="text-[11.5px] font-medium text-sand-200/85">{t({ pt: 'Cofundador', en: 'Co-founder' })}</p>
-              </figcaption>
-            </div>
-
-          </motion.figure>
+        <div className="grid grid-flow-dense auto-rows-[170px] grid-cols-2 gap-3 sm:auto-rows-[220px] sm:gap-4 lg:grid-cols-12 lg:auto-rows-[250px]">
+          {tile('/media/galeria/18-2J9A2766.webp', c.reception, 'col-span-2 row-span-2 lg:col-span-7')}
+          {tile('/media/galeria/117-2J9A3304.webp', c.room, 'col-span-1 lg:col-span-5', 0.08)}
+          {tile('/media/galeria/5-2J9A2559.webp', c.imaging, 'col-span-1 row-span-2 lg:col-span-2', 0.12)}
+          {tile('/media/galeria/19-2J9A2767.webp', c.lounge, 'col-span-1 lg:col-span-3', 0.16)}
+          {tile('/media/galeria/97-2J9A3085.webp', c.care, 'col-span-1 lg:col-span-4', 0.1)}
+          {tile('/media/galeria/2-DJI_0629.webp', c.city, 'col-span-2 lg:col-span-3', 0.14)}
+          {tile('/media/galeria/136-2J9A3346.webp', { pt: 'Scanner intraoral', en: 'Intraoral scanner' }, 'col-span-1 lg:col-span-3', 0.18)}
         </div>
       </div>
     </section>
