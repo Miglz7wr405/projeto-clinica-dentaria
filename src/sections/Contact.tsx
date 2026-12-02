@@ -62,8 +62,13 @@ export function Contact() {
                 </a>
                 <div>
                   {clinic.mobiles.map((m) => (
-                    <a key={m.href} href={m.href} className="block hover:text-petrol">
+                    <a key={m.href} href={m.href} className="flex items-center gap-2 hover:text-petrol">
                       {m.label}
+                      {m.href.endsWith(clinic.whatsapp.slice(3)) && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#25D366]/12 px-2 py-0.5 text-[11.5px] text-[#128C4A]">
+                          <IconBrandWhatsapp size={13} stroke={1.8} /> WhatsApp
+                        </span>
+                      )}
                     </a>
                   ))}
                   <span className="block text-[12px] text-muted">{t(tx.contact.mobile)}</span>

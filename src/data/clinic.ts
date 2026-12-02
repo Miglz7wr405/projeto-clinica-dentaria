@@ -17,7 +17,7 @@ export const clinic = {
     { label: '+351 936 306 025', href: 'tel:+351936306025' },
     { label: '+351 929 014 030', href: 'tel:+351929014030' },
   ],
-  whatsapp: '351936306025',
+  whatsapp: '351929014030',
   email: 'geral@mydentalhouse.com',
   address: {
     line1: 'Centro Comercial D. Dinis',
